@@ -7,3 +7,11 @@ edition = "2024"
 regex = "1.1.0"
 clap = { version="4.4", features = ["derive"] }
 walkdir = "2.4"
+rayon = "1.8"
+
+[dev-dependencies]
+criterion = "0.5"
+
+[[bench]]
+name = "grep_comparison"
+harness = false

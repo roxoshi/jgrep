@@ -4,6 +4,7 @@ use regex::RegexBuilder;
 use walkdir::WalkDir;
 use std::path::{Path, PathBuf};
 use clap::Parser;
+use rayon::prelude::*;
 
 #[derive(Parser, Debug)]
 #[command(author, version, about, long_about = None)]
@@ -26,19 +27,20 @@ fn main() {
         .build()
         .expect("Invalid regex");
     
-    // Walkdir handles the recursion of finding in directory
-    for entry in WalkDir::new(&args.path)
+    // Collect files first for parallelism
+    let files: Vec<PathBuf> = WalkDir::new(&args.path)
         .into_iter()
-        .filter_map(|e| e.ok()) // Ignore if access denied
-    {
-        let path = entry.path();
-        
-        if path.is_file() {
-            if let Err(e) = search_in_file(&re, path) {
-                eprintln!("Count not read {}: {}", path.display(), e);
-            }
-        }    
-    }
+        .filter_map(|e| e.ok())
+        .filter(|e| e.file_type().is_file())
+        .map(|e| e.into_path())
+        .collect();
+
+    // process files in parallel across all CPU cores
+    files.par_iter().for_each(|path| {
+        if let Err(e) = search_in_file(&re, path) {
+            eprintln!("Error reading {}: {}", path.display(), e);
+        }
+    });
 }
 
 fn search_in_file(re: &regex::Regex, path: &Path) -> io::Result<()> {
